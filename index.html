@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>智能手表模拟器 | 丝滑动画 + 稳定交互</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #2b2e3a 0%, #1a1c24 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', system-ui, sans-serif;
+            padding: 20px;
+        }
+
+        /* 手表容器 */
+        .watch-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            perspective: 800px;
+        }
+
+        .watch-case {
+            background: radial-gradient(circle at 30% 20%, #3a3f4e, #1e212a);
+            border-radius: 48px;
+            padding: 12px;
+            box-shadow: 0 30px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .watch-case:active {
+            transform: scale(0.99);
+        }
+
+        .screen {
+            width: 320px;
+            height: 380px;
+            background-color: #000;
+            border-radius: 36px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+        }
+
+        .screen-content {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            color: white;
+        }
+
+        /* 三个主视图容器 - 增加平滑过渡动画 */
+        .view {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 1;
+            transition: opacity 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1), transform 0.2s ease;
+            overflow-y: auto;
+            overflow-x: hidden;
+            will-change: opacity, transform;
+        }
+
+        .view.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.96);
+            transition: opacity 0.2s, transform 0.2s;
+        }
+
+        /* 时间视图 */
+        .time-view {
+            background: radial-gradient(circle at 30% 40%, #0a0f1e, #03060c);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Monaco', monospace;
+            transition: background 0.3s;
+        }
+
+        .time-digits {
+            font-size: 52px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            margin-bottom: 16px;
+            transition: all 0.2s;
+            background: linear-gradient(135deg, #fff, #b0e0ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .date-info {
+            font-size: 18px;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 18px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+            transition: background 0.2s;
+        }
+
+        /* 应用列表视图 */
+        .apps-view {
+            background: rgba(18, 22, 35, 0.95);
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .apps-header {
+            padding: 20px 20px 8px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #aad0ff;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.3);
+        }
+
+        .apps-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+
+        .app-item {
+            background: rgba(30, 40, 55, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            border: 1px solid rgba(255,255,255,0.1);
+            will-change: transform;
+        }
+
+        .app-item:active {
+            transform: scale(0.97);
+            background: rgba(50, 70, 95, 0.9);
+            transition: transform 0.05s;
+        }
+
+        .app-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(145deg, #3e5a7c, #1f3348);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            transition: transform 0.2s;
+        }
+        .app-item:active .app-icon {
+            transform: scale(0.95);
+        }
+
+        .app-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #f0f4fa;
+        }
+
+        .app-desc {
+            font-size: 12px;
+            color: #9bb5d4;
+        }
+
+        /* 应用详情视图 */
+        .app-detail-view {
+            background: rgba(10, 14, 23, 0.98);
+            backdrop-filter: blur(16px);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px;
+            overflow-y: auto;
+        }
+
+        .detail-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .back-icon {
+            font-size: 28px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            width: 40px;
+            height: 40px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .back-icon:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.2);
+        }
+
+        .detail-title {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .detail-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 心率样式 */
+        .heart-rate {
+            text-align: center;
+            font-size: 64px;
+            font-weight: bold;
+            color: #ff6b6b;
+            animation: pulse 1s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+        .heart-button, .game-button, .torch-button, .theme-button {
+            background: #2c3e66;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 40px;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.1s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .heart-button:active, .game-button:active, .torch-button:active, .theme-button:active {
+            transform: scale(0.96);
+        }
+
+        /* 小游戏样式 */
+        .game-area {
+            text-align: center;
+        }
+        .score-board {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .click-btn {
+            background: #f39c12;
+            width: 120px;
+            height: 120px;
+            border-radius: 60px;
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #b86f0c;
+            transition: all 0.05s linear;
+        }
+        .click-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #b86f0c;
+        }
+        .timer-text {
+            font-size: 20px;
+            margin: 10px;
+        }
+
+        /* 表盘主题预览 */
+        .theme-option {
+            background: rgba(255,255,255,0.1);
+            border-radius: 30px;
+            padding: 12px;
+            margin: 8px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .theme-option:active {
+            transform: scale(0.98);
+            background: rgba(255,255,255,0.2);
+        }
+        .theme-preview {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: #000;
+        }
+
+        /* 侧边按钮 */
+        .crown-button {
+            width: 48px;
+            height: 130px;
+            background: linear-gradient(135deg, #b9c2cf, #7f8c9a);
+            border-radius: 40px;
+            box-shadow: 0 12px 18px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255,255,255,0.5);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0;
+            touch-action: none;
+            position: relative;
+            transition: transform 0.05s linear, box-shadow 0.1s;
+        }
+        .crown-button:active {
+            transform: scale(0.97);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        .crown-grip {
+            width: 32px;
+            height: 32px;
+            background: radial-gradient(circle, #e9f0f5, #a5b2c2);
+            border-radius: 50%;
+            box-shadow: inset 0 1px 2px white, 0 2px 5px black;
+        }
+        .slider-hint {
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%) rotate(90deg);
+            background: rgba(0,0,0,0.5);
+            color: #ccc;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 20px;
+            white-space: nowrap;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+
+        @media (max-width: 520px) {
+            .screen { width: 260px; height: 310px; }
+            .crown-button { width: 42px; height: 110px; }
+            .time-digits { font-size: 40px; }
+        }
+
+        /* 滚动条美化 */
+        .apps-list::-webkit-scrollbar, .app-detail-view::-webkit-scrollbar {
+            width: 3px;
+        }
+        .black-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            z-index: 30;
+            border-radius: 36px;
+            transition: opacity 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            opacity: 1;
+        }
+        .black-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+<div class="watch-container">
+    <div class="watch-case">
+        <div class="screen" id="watchScreen">
+            <div class="screen-content">
+                <!-- 时间视图 -->
+                <div id="timeView" class="view time-view">
+                    <div class="time-digits" id="clockDisplay">--:--:--</div>
+                    <div class="date-info" id="dateDisplay"></div>
+                </div>
+                <!-- 应用列表视图 -->
+                <div id="appsView" class="view apps-view hidden">
+                    <div class="apps-header">📱 实用应用</div>
+                    <div class="apps-list" id="appsList"></div>
+                </div>
+                <!-- 应用详情视图 -->
+                <div id="appDetailView" class="view app-detail-view hidden">
+                    <!-- 动态填充 -->
+                </div>
+                <!-- 黑屏覆盖层 -->
+                <div id="blackOverlay" class="black-overlay"></div>
+            </div>
+        </div>
+    </div>
+    <div class="crown-button" id="crownBtn">
+        <div class="crown-grip"></div>
+        <div class="slider-hint">⇅ 滑动</div>
+    </div>
+</div>
+
+<script>
+    // ------------------- 全局状态 -------------------
+    let isScreenOn = false;          // 屏幕亮/灭
+    let currentViewMode = 'time';    // 'time', 'apps', 'appDetail'
+    let currentApp = null;            // 当前打开的应用对象
+    let clockInterval = null;
+
+    // 应用列表 (精简且每个都有实际功能)
+    const apps = [
+        { id: 'heart', name: '心率监测', icon: '❤️', desc: '实时心跳模拟', component: 'HeartRateApp' },
+        { id: 'flashlight', name: '手电筒', icon: '🔦', desc: '调用手机闪光灯', component: 'FlashlightApp' },
+        { id: 'game', name: '极速点击', icon: '🎮', desc: '挑战手速小游戏', component: 'GameApp' },
+        { id: 'settings', name: '表盘设置', icon: '🎨', desc: '更换时间主题', component: 'SettingsApp' }
+    ];
+
+    // 表盘主题预设
+    let currentTheme = 'darkSpace';
+    const themes = {
+        darkSpace: {
+            name: '深空星轨',
+            style: {
+                background: 'radial-gradient(circle at 30% 40%, #0a0f1e, #03060c)',
+                color: 'linear-gradient(135deg, #fff, #b0e0ff)',
+                dateBg: 'rgba(0,0,0,0.5)'
+            }
+        },
+        ocean: {
+            name: '深海幻光',
+            style: {
+                background: 'radial-gradient(circle at 70% 20%, #001f3f, #000814)',
+                color: '#7FDBFF',
+                dateBg: 'rgba(0,30,60,0.7)'
+            }
+        },
+        sunset: {
+            name: '日落橙韵',
+            style: {
+                background: 'linear-gradient(145deg, #2c1e1a, #3e2a24)',
+                color: '#FFB347',
+                dateBg: 'rgba(50,30,20,0.7)'
+            }
+        },
+        neon: {
+            name: '霓虹未来',
+            style: {
+                background: 'linear-gradient(125deg, #0b1820, #121c2c)',
+                color: '#0ff',
+                dateBg: 'rgba(0,255,255,0.2)'
+            }
+        }
+    };
+
+    // DOM 元素
+    const timeViewEl = document.getElementById('timeView');
+    const appsViewEl = document.getElementById('appsView');
+    const appDetailViewEl = document.getElementById('appDetailView');
+    const blackOverlay = document.getElementById('blackOverlay');
+    const clockDisplay = document.getElementById('clockDisplay');
+    const dateDisplay = document.getElementById('dateDisplay');
+    const appsListContainer = document.getElementById('appsList');
+    const crownBtn = document.getElementById('crownBtn');
+
+    // 辅助函数：更新时间
+    function updateTimeDisplay() {
+        const now = new Date();
+        const hours = now.getHours().toString().padStart(2, '0');
+        const minutes = now.getMinutes().toString().padStart(2, '0');
+        const seconds = now.getSeconds().toString().padStart(2, '0');
+        clockDisplay.innerText = `${hours}:${minutes}:${seconds}`;
+        const year = now.getFullYear();
+        const month = now.getMonth() + 1;
+        const day = now.getDate();
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        const weekday = weekdays[now.getDay()];
+        dateDisplay.innerText = `${year}.${month}.${day} ${weekday}`;
+    }
+
+    // 应用主题到时间视图
+    function applyTheme(themeId) {
+        const theme = themes[themeId];
+        if (!theme) return;
+        const timeDiv = document.querySelector('#timeView');
+        const timeDigits = clockDisplay;
+        const dateDiv = dateDisplay;
+        timeDiv.style.background = theme.style.background;
+        timeDigits.style.background = theme.style.color;
+        timeDigits.style.webkitBackgroundClip = 'text';
+        timeDigits.style.backgroundClip = 'text';
+        timeDigits.style.color = 'transparent';
+        dateDiv.style.background = theme.style.dateBg;
+        currentTheme = themeId;
+    }
+
+    // 渲染UI (亮灭屏 + 视图切换) - 利用CSS类控制动画
+    function renderUI() {
+        if (!isScreenOn) {
+            blackOverlay.classList.remove('hidden');
+            // 所有视图隐藏（CSS已经处理了hidden类，无需额外）
+            timeViewEl.classList.add('hidden');
+            appsViewEl.classList.add('hidden');
+            appDetailViewEl.classList.add('hidden');
+        } else {
+            blackOverlay.classList.add('hidden');
+            // 先全部隐藏，再显示当前模式
+            timeViewEl.classList.add('hidden');
+            appsViewEl.classList.add('hidden');
+            appDetailViewEl.classList.add('hidden');
+            
+            if (currentViewMode === 'time') {
+                timeViewEl.classList.remove('hidden');
+                updateTimeDisplay();
+                applyTheme(currentTheme);
+            } else if (currentViewMode === 'apps') {
+                appsViewEl.classList.remove('hidden');
+                // 重建列表确保最新
+                buildAppsList();
+            } else if (currentViewMode === 'appDetail' && currentApp) {
+                appDetailViewEl.classList.remove('hidden');
+                renderAppDetail(currentApp);
+            }
+        }
+    }
+
+    // 构建应用列表
+    function buildAppsList() {
+        appsListContainer.innerHTML = '';
+        apps.forEach(app => {
+            const div = document.createElement('div');
+            div.className = 'app-item';
+            div.innerHTML = `
+                <div class="app-icon">${app.icon}</div>
+                <div class="app-info">
+                    <div class="app-name">${app.name}</div>
+                    <div class="app-desc">${app.desc}</div>
+                </div>
+            `;
+            div.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openApp(app);
+            });
+            appsListContainer.appendChild(div);
+        });
+    }
+
+    // 打开应用详情
+    function openApp(app) {
+        if (!isScreenOn) return;
+        currentApp = app;
+        currentViewMode = 'appDetail';
+        renderUI();
+        // 震动反馈
+        vibrate(30);
+    }
+
+    // 关闭详情返回列表
+    function closeAppDetail() {
+        if (currentViewMode === 'appDetail') {
+            // 清理可能存在的定时器或流
+            if (window.activeTorchStream) {
+                window.activeTorchStream.getTracks().forEach(track => track.stop());
+                window.activeTorchStream = null;
+                window.torchEnabled = false;
+            }
+            if (window.heartRateInterval) clearInterval(window.heartRateInterval);
+            if (window.gameInterval) clearInterval(window.gameInterval);
+            currentViewMode = 'apps';
+            currentApp = null;
+            renderUI();
+            vibrate(20);
+        }
+    }
+
+    // 渲染具体应用界面 (动态内容)
+    function renderAppDetail(app) {
+        appDetailViewEl.innerHTML = ''; // 清空
+        const container = document.createElement('div');
+        container.style.width = '100%';
+        container.style.height = '100%';
+        container.style.display = 'flex';
+        container.style.flexDirection = 'column';
+        
+        // 头部
+        const header = document.createElement('div');
+        header.className = 'detail-header';
+        header.innerHTML = `
+            <div class="back-icon" id="detailBackBtn">←</div>
+            <div class="detail-title">${app.name}</div>
+        `;
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'detail-content';
+        
+        // 根据app组件生成不同交互
+        if (app.component === 'HeartRateApp') {
+            let heartRate = 72;
+            let monitoring = false;
+            const heartDiv = document.createElement('div');
+            heartDiv.style.textAlign = 'center';
+            heartDiv.innerHTML = `
+                <div class="heart-rate" id="hrValue">${heartRate}</div>
+                <div>❤️ 次/分钟</div>
+                <button class="heart-button" id="startHeartBtn">开始监测</button>
+                <button class="heart-button" id="stopHeartBtn" style="background:#555;">停止</button>
+                <div style="margin-top:20px;font-size:14px;">模拟动态心率波动</div>
+            `;
+            contentDiv.appendChild(heartDiv);
+            const hrSpan = heartDiv.querySelector('#hrValue');
+            const startBtn = heartDiv.querySelector('#startHeartBtn');
+            const stopBtn = heartDiv.querySelector('#stopHeartBtn');
+            
+            const startMonitor = () => {
+                if (window.heartRateInterval) clearInterval(window.heartRateInterval);
+                monitoring = true;
+                window.heartRateInterval = setInterval(() => {
+                    if (!monitoring) return;
+                    let newRate = Math.floor(Math.random() * 40) + 60;
+                    heartRate = newRate;
+                    hrSpan.innerText = heartRate;
+                    if (Math.random() > 0.7) vibrate(10);
+                }, 1000);
+                vibrate(20);
+            };
+            const stopMonitor = () => {
+                if (window.heartRateInterval) {
+                    clearInterval(window.heartRateInterval);
+                    window.heartRateInterval = null;
+                }
+                monitoring = false;
+                hrSpan.innerText = heartRate;
+            };
+            startBtn.onclick = startMonitor;
+            stopBtn.onclick = stopMonitor;
+            startMonitor();
+            window.heartCleanup = () => stopMonitor();
+        }
+        else if (app.component === 'FlashlightApp') {
+            let torchActive = false;
+            const torchDiv = document.createElement('div');
+            torchDiv.style.textAlign = 'center';
+            torchDiv.innerHTML = `
+                <div style="font-size:80px; margin:20px;">🔦</div>
+                <button class="torch-button" id="torchToggleBtn">打开手电筒</button>
+                <div style="margin-top:20px;font-size:12px;color:#aaa;">需要授予相机权限<br>点击按钮开启闪光灯</div>
+            `;
+            contentDiv.appendChild(torchDiv);
+            const toggleBtn = torchDiv.querySelector('#torchToggleBtn');
+            
+            async function toggleTorch() {
+                try {
+                    if (!torchActive) {
+                        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                        const track = stream.getVideoTracks()[0];
+                        await track.applyConstraints({ advanced: [{ torch: true }] });
+                        window.activeTorchStream = stream;
+                        torchActive = true;
+                        toggleBtn.innerText = '关闭手电筒';
+                        vibrate(50);
+                    } else {
+                        if (window.activeTorchStream) {
+                            const track = window.activeTorchStream.getVideoTracks()[0];
+                            await track.applyConstraints({ advanced: [{ torch: false }] });
+                            window.activeTorchStream.getTracks().forEach(t => t.stop());
+                            window.activeTorchStream = null;
+                        }
+                        torchActive = false;
+                        toggleBtn.innerText = '打开手电筒';
+                        vibrate(30);
+                    }
+                } catch (err) {
+                    alert('无法开启手电筒，请检查摄像头权限或在 HTTPS 环境下使用');
+                    console.error(err);
+                }
+            }
+            toggleBtn.onclick = toggleTorch;
+            window.flashCleanup = () => {
+                if (window.activeTorchStream) {
+                    window.activeTorchStream.getTracks().forEach(t => t.stop());
+                    window.activeTorchStream = null;
+                }
+            };
+        }
+        else if (app.component === 'GameApp') {
+            let score = 0;
+            let timeLeft = 10;
+            let gameActive = false;
+            let timerInterval = null;
+            const gameDiv = document.createElement('div');
+            gameDiv.className = 'game-area';
+            gameDiv.innerHTML = `
+                <div class="score-board">得分: <span id="gameScore">0</span></div>
+                <div class="click-btn" id="tapBtn">👆</div>
+                <div class="timer-text">剩余时间: <span id="gameTimer">10</span>秒</div>
+                <button class="game-button" id="startGameBtn">开始游戏</button>
+            `;
+            contentDiv.appendChild(gameDiv);
+            const scoreSpan = gameDiv.querySelector('#gameScore');
+            const timerSpan = gameDiv.querySelector('#gameTimer');
+            const tapBtn = gameDiv.querySelector('#tapBtn');
+            const startBtn = gameDiv.querySelector('#startGameBtn');
+            
+            const endGame = () => {
+                if (timerInterval) clearInterval(timerInterval);
+                gameActive = false;
+                tapBtn.style.pointerEvents = 'none';
+                tapBtn.style.opacity = '0.5';
+                vibrate(100);
+                alert(`游戏结束！最终得分：${score}`);
+            };
+            const startGame = () => {
+                if (timerInterval) clearInterval(timerInterval);
+                score = 0;
+                timeLeft = 10;
+                scoreSpan.innerText = '0';
+                timerSpan.innerText = '10';
+                gameActive = true;
+                tapBtn.style.pointerEvents = 'auto';
+                tapBtn.style.opacity = '1';
+                timerInterval = setInterval(() => {
+                    if (!gameActive) return;
+                    timeLeft--;
+                    timerSpan.innerText = timeLeft;
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        gameActive = false;
+                        endGame();
+                    }
+                }, 1000);
+                vibrate(20);
+            };
+            tapBtn.onclick = () => {
+                if (gameActive) {
+                    score++;
+                    scoreSpan.innerText = score;
+                    vibrate(15);
+                    tapBtn.style.transform = 'translateY(4px)';
+                    setTimeout(() => { tapBtn.style.transform = ''; }, 100);
+                }
+            };
+            startBtn.onclick = startGame;
+            window.gameCleanup = () => {
+                if (timerInterval) clearInterval(timerInterval);
+                gameActive = false;
+            };
+        }
+        else if (app.component === 'SettingsApp') {
+            const settingsDiv = document.createElement('div');
+            settingsDiv.innerHTML = `<div style="margin-bottom:16px;">🎨 选择表盘主题</div>`;
+            const themeList = document.createElement('div');
+            for (const [key, theme] of Object.entries(themes)) {
+                const themeOpt = document.createElement('div');
+                themeOpt.className = 'theme-option';
+                themeOpt.innerHTML = `
+                    <span>${theme.name}</span>
+                    <div class="theme-preview" style="background: ${theme.style.background.replace('radial', 'linear')}"></div>
+                `;
+                themeOpt.onclick = () => {
+                    currentTheme = key;
+                    applyTheme(key);
+                    vibrate(30);
+                    if (currentViewMode === 'time') renderUI();
+                    else alert(`已切换到「${theme.name}」表盘`);
+                };
+                themeList.appendChild(themeOpt);
+            }
+            settingsDiv.appendChild(themeList);
+            contentDiv.appendChild(settingsDiv);
+        }
+        
+        container.appendChild(header);
+        container.appendChild(contentDiv);
+        appDetailViewEl.appendChild(container);
+        
+        const backBtn = container.querySelector('#detailBackBtn');
+        if (backBtn) backBtn.onclick = (e) => {
+            e.stopPropagation();
+            closeAppDetail();
+        };
+    }
+
+    // 震动
+    function vibrate(ms) {
+        if (navigator.vibrate) navigator.vibrate(ms);
+    }
+
+    // ------------------- 侧边按钮交互 (点击+上下滑动，修复点击亮屏) -------------------
+    let pointerStartY = 0;
+    let pointerMoved = false;
+    let isDragging = false;
+    const moveThreshold = 8;
+
+    function onPointerMove(e) {
+        if (!isDragging) return;
+        e.preventDefault();
+        const currentY = e.clientY;
+        const delta = currentY - pointerStartY;
+        if (Math.abs(delta) > moveThreshold && !pointerMoved) pointerMoved = true;
+        if (pointerMoved && Math.abs(delta) > 2) {
+            if (isScreenOn) {
+                if (currentViewMode === 'apps') {
+                    const list = document.querySelector('#appsList');
+                    if (list) list.scrollTop += delta * 1.2;
+                } else if (currentViewMode === 'appDetail') {
+                    const detailScroll = document.querySelector('#appDetailView');
+                    if (detailScroll) detailScroll.scrollTop += delta * 1.2;
+                }
+            }
+            pointerStartY = currentY;
+        }
+    }
+    function onPointerUp(e) {
+        if (!isDragging) return;
+        e.preventDefault();
+        const wasClick = !pointerMoved;
+        isDragging = false;
+        pointerMoved = false;
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+        
+        if (wasClick) {
+            vibrate(20);
+            // 核心点击行为：亮屏优先级最高
+            if (!isScreenOn) {
+                // 黑屏 => 点亮并进入时间界面
+                isScreenOn = true;
+                currentViewMode = 'time';
+                renderUI();
+            } else {
+                // 亮屏状态下:
+                if (currentViewMode === 'appDetail') {
+                    // 在软件打开的页面中按按钮回到软件列表页面
+                    closeAppDetail();
+                } else if (currentViewMode === 'apps') {
+                    // 应用列表 => 切换到时间
+                    currentViewMode = 'time';
+                    renderUI();
+                } else if (currentViewMode === 'time') {
+                    // 时间 => 切换到应用列表
+                    currentViewMode = 'apps';
+                    renderUI();
+                }
+            }
+        }
+    }
+    function onPointerCancel(e) {
+        if (isDragging) {
+            isDragging = false;
+            pointerMoved = false;
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerCancel);
+        }
+        e.preventDefault();
+    }
+    function onPointerDown(e) {
+        e.preventDefault();
+        if (isDragging) return;
+        pointerStartY = e.clientY;
+        pointerMoved = false;
+        isDragging = true;
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerCancel);
+    }
+    crownBtn.addEventListener('pointerdown', onPointerDown);
+    crownBtn.addEventListener('dragstart', e => e.preventDefault());
+
+    // 时钟更新
+    function startClock() {
+        if (clockInterval) clearInterval(clockInterval);
+        updateTimeDisplay();
+        clockInterval = setInterval(() => {
+            if (isScreenOn && currentViewMode === 'time') updateTimeDisplay();
+            else if (!isScreenOn) { /* 黑屏不刷新界面，但后台更新变量 */ updateTimeDisplay(); }
+            else updateTimeDisplay();
+        }, 1000);
+    }
+    startClock();
+    
+    // 初始黑屏
+    isScreenOn = false;
+    currentViewMode = 'time';
+    renderUI();
+    buildAppsList();
+    applyTheme('darkSpace');
+    
+    // 清理资源
+    window.addEventListener('beforeunload', () => {
+        if (window.activeTorchStream) window.activeTorchStream.getTracks().forEach(t => t.stop());
+        if (window.heartRateInterval) clearInterval(window.heartRateInterval);
+        if (window.gameInterval) clearInterval(window.gameInterval);
+        if (clockInterval) clearInterval(clockInterval);
+    });
+</script>
+</body>
+</html>
